@@ -100,3 +100,4 @@ compatible`).
 `docker compose up --build -d && ./test.sh` → 3 requêtes légitimes en 200,
 9 attaques en 403 (SQLi en query et en body, XSS, traversal, RFI, et le XSS en
 header couvert par la règle maison `id:10001`).
+
