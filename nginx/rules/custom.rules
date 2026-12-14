@@ -1,0 +1,23 @@
+# Whitelists et règles maison du lab.
+#
+# Exemple : autoriser une apostrophe dans le champ "comment" du formulaire
+# /feedback, qui déclencherait sinon la signature SQL id:1013.
+#
+#   BasicRule wl:1013 "mz:$URL:/feedback|$BODY_VAR:comment";
+#
+# Workflow habituel :
+#   1. activer LearningMode dans conf.d/default.conf
+#   2. naviguer normalement sur l'application
+#   3. lire les lignes "NAXSI_FMT" dans logs/error.log
+#   4. transformer les faux positifs en whitelists ici
+#   5. retirer LearningMode
+
+# --- Règle maison : NAXSI n'inspecte par défaut aucun header hors Cookie. ----
+# On ajoute une signature sur User-Agent pour couvrir ce point aveugle.
+# id >= 10000 est la plage réservée aux règles personnalisées.
+BasicRule "str:<script" "msg:balise script dans User-Agent" "mz:$HEADERS_VAR:user-agent" "s:$XSS:8" id:10001;
+BasicRule "str:../" "msg:traversal dans User-Agent" "mz:$HEADERS_VAR:user-agent" "s:$TRAVERSAL:4" id:10002;
+
+# Attention : une BasicRule doit tenir sur UNE seule ligne.
+# NAXSI parse la directive lui-même et rejette les retours à la ligne
+# ("Naxsi-Config : Incorrect line ..."), même si nginx les accepterait.
