@@ -1,4 +1,43 @@
 services:
+  # --- Base de données -------------------------------------------------------
+  db:
+    image: mariadb:11.4
+    container_name: naxsi-db
+    environment:
+      MARIADB_ROOT_PASSWORD: rootpass
+      MARIADB_DATABASE: shop
+      MARIADB_USER: appuser
+      MARIADB_PASSWORD: apppass
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # --- Site vulnérable (cible sqlmap) ---------------------------------------
+  webapp:
+    build: ./webapp
+    container_name: naxsi-webapp
+    environment:
+      DB_HOST: db
+      DB_NAME: shop
+      DB_USER: appuser
+      DB_PASS: apppass
+    # Exposé EN DIRECT : l'injection fonctionne, sqlmap réussit.
+    ports:
+      - "5000:8080"
+    expose:
+      - "8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # --- WAF NAXSI devant le même site ----------------------------------------
   waf:
     build:
       context: ./nginx
@@ -6,6 +45,7 @@ services:
         NGINX_VERSION: "1.27.4"
         NAXSI_VERSION: "1.6"
     container_name: naxsi-waf
+    # Exposé DERRIÈRE le WAF : NAXSI bloque les payloads de sqlmap.
     ports:
       - "8080:80"
     volumes:
@@ -14,16 +54,8 @@ services:
       - ./nginx/rules:/etc/nginx/naxsi:ro
       - ./logs:/var/log/nginx
     depends_on:
-      - backend
+      - webapp
     restart: unless-stopped
 
-  # Backend de test : renvoie en JSON tout ce qu'il a reçu.
-  # Ce qui apparaît ici a traversé le WAF ; le reste a été bloqué.
-  backend:
-    image: mendhak/http-https-echo:35
-    container_name: naxsi-backend
-    environment:
-      HTTP_PORT: "8080"
-    expose:
-      - "8080"
-    restart: unless-stopped
+volumes:
+  dbdata:

@@ -21,3 +21,12 @@ BasicRule "str:../" "msg:traversal dans User-Agent" "mz:$HEADERS_VAR:user-agent"
 # Attention : une BasicRule doit tenir sur UNE seule ligne.
 # NAXSI parse la directive lui-même et rejette les retours à la ligne
 # ("Naxsi-Config : Incorrect line ..."), même si nginx les accepterait.
+
+# --- Faux positif fréquent en dev local --------------------------------------
+# Sur localhost, le navigateur renvoie à :8080 les cookies laissés par d'autres
+# projets (:3000, :8000...). Certains contiennent des caractères qui déclenchent
+# les signatures SQL/XSS et font bloquer TOUTE la requête, y compris la page
+# d'accueil. On neutralise l'inspection de l'en-tête Cookie (wl:0 = toutes les
+# règles) : ici la cible d'injection est le paramètre id et le formulaire login,
+# pas les cookies.
+BasicRule wl:0 "mz:$HEADERS_VAR:cookie";
