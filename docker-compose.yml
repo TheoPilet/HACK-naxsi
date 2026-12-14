@@ -27,6 +27,9 @@ services:
       DB_NAME: shop
       DB_USER: appuser
       DB_PASS: apppass
+      # 0 = code corrigé (requêtes paramétrées, sqlmap échoue)
+      # 1 = code vulnérable d'origine (sqlmap réussit) pour la démo WAF
+      VULNERABLE: "0" 
     # Exposé EN DIRECT : l'injection fonctionne, sqlmap réussit.
     ports:
       - "5000:8080"

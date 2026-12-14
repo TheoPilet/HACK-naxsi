@@ -21,6 +21,12 @@ DB = dict(
     database=os.environ.get("DB_NAME", "shop"),
 )
 
+# Interrupteur du lab :
+#   VULNERABLE=1 -> ancien code (concaténation de chaînes) : sqlmap réussit.
+#   VULNERABLE=0 -> code corrigé (requêtes paramétrées) : sqlmap échoue.
+# Par défaut on est en version CORRIGÉE.
+VULNERABLE = os.environ.get("VULNERABLE", "0") == "1"
+
 
 def connect(retries=30):
     """Attend que MariaDB soit prête au démarrage."""
@@ -79,9 +85,25 @@ def product():
     conn = connect()
     try:
         with conn.cursor() as cur:
-            # VULNÉRABLE : concaténation directe de l'entrée utilisateur.
-            sql = "SELECT id, name, price FROM products WHERE id = " + pid
-            cur.execute(sql)
+            if VULNERABLE:
+                # VULNÉRABLE : concaténation directe de l'entrée utilisateur.
+                sql = "SELECT id, name, price FROM products WHERE id = " + pid
+                cur.execute(sql)
+            else:
+                # CORRIGÉ : requête paramétrée (%s = placeholder, jamais du code).
+                # On valide aussi que l'id est bien un entier.
+                try:
+                    pid_int = int(pid)
+                except ValueError:
+                    return Response(PAGE.format(
+                        body='<div class="card"><h2>Erreur</h2>'
+                             '<p>Identifiant invalide.</p>'
+                             '<p><a href="/">← retour</a></p></div>'),
+                        mimetype="text/html", status=400)
+                cur.execute(
+                    "SELECT id, name, price FROM products WHERE id = %s",
+                    (pid_int,),
+                )
             rows = cur.fetchall()
     finally:
         conn.close()
@@ -101,10 +123,18 @@ def login():
     conn = connect()
     try:
         with conn.cursor() as cur:
-            # VULNÉRABLE : concaténation directe des deux champs.
-            sql = ("SELECT id, username FROM users "
-                   f"WHERE username = '{user}' AND password = '{pwd}'")
-            cur.execute(sql)
+            if VULNERABLE:
+                # VULNÉRABLE : concaténation directe des deux champs.
+                sql = ("SELECT id, username FROM users "
+                       f"WHERE username = '{user}' AND password = '{pwd}'")
+                cur.execute(sql)
+            else:
+                # CORRIGÉ : les deux valeurs passent en paramètres liés.
+                cur.execute(
+                    "SELECT id, username FROM users "
+                    "WHERE username = %s AND password = %s",
+                    (user, pwd),
+                )
             row = cur.fetchone()
     finally:
         conn.close()

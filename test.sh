@@ -10,7 +10,7 @@ n_products() { curl -s "$1" | grep -o '<li>#' | wc -l; }
 echo "== Site direct (port 5000, SANS WAF) =="
 printf '  accueil                  -> %s\n' "$(code "$DIRECT/")"
 printf '  /product?id=1 (1 produit)-> %s produit(s)\n' "$(n_products "$DIRECT/product?id=1")"
-printf '  /product?id=0 OR 1=1     -> %s produit(s)  (injection: toute la table)\n' \
+printf '  /product?id=0 OR 1=1     -> %s produit(s)  (0 si corrigé, 4 si VULNERABLE=1)\n' \
        "$(n_products "$DIRECT/product?id=0%20OR%201=1")"
 
 echo
